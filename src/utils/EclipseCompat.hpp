@@ -1,5 +1,5 @@
 #pragma once
-#include <eclipse.eclipse-menu/include/config.hpp>
+#include <eclipse.eclipse-menu/config.hpp>
 
 namespace compat {
     struct EclipseToggler {
