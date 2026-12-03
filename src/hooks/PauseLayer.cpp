@@ -180,6 +180,9 @@ class $modify(ThumbnailPauseLayer, PauseLayer) {
         }
     #endif
 
+    // the mobile path above always returns on ios, and several game functions
+    // used below have no ios addresses in the 2.2091 bindings
+#ifndef GEODE_IS_IOS
         if (CCDirector::get()->getContentScaleFactor() < 4.f) {
             FLAlertLayer::create(
                 "Screenshot Error",
@@ -506,6 +509,7 @@ class $modify(ThumbnailPauseLayer, PauseLayer) {
         }
 
         ThumbnailPopup::create(levelID, saveDir.string(), notes::buildSubmissionNote())->show();
+#endif
     }
 
     static void GLScalef(float x, float y, float z) {

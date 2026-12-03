@@ -41,6 +41,8 @@ class $modify(ProfilePageHook,ProfilePage) {
         usernameMenu->updateLayout();
     }
 
+    // onUpdate has no ios address in the 2.2091 bindings
+#ifndef GEODE_IS_IOS
     void onUpdate(CCObject* sender) {
         ProfilePage::onUpdate(sender);
 
@@ -58,6 +60,7 @@ class $modify(ProfilePageHook,ProfilePage) {
             }
         );
     }
+#endif
 
     void loadPageFromUserInfo(GJUserScore* score) {
         ProfilePage::loadPageFromUserInfo(score);

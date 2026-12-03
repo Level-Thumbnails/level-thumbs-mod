@@ -26,7 +26,7 @@ void ThumbnailPopup::onOpenFolder(CCObject* sender) {
     Notification::create("Copied ID to clipboard.", nullptr)->show();
 }
 
-class EditNotePopup : public Popup, public TextInputDelegate {
+class EditNotePopup : public Popup {
 public:
     static EditNotePopup* create(std::string currentNote, Function<void(std::string)> onSubmit) {
         auto ret = new EditNotePopup();
