@@ -14,6 +14,51 @@
 
 using namespace geode::prelude;
 
+#ifdef GEODE_IS_IOS
+// these functions have no ios addresses in the 2.2091 bindings yet;
+// the implementations below are copied from the bindings' own inline definitions
+// (geode-sdk/bindings inline/*.cpp), so behavior matches the game exactly
+namespace ioscompat {
+    static CheckpointObject* getLastCheckpoint(PlayLayer* self) {
+        if (self->m_checkpointArray->count() != 0) {
+            return static_cast<CheckpointObject*>(self->m_checkpointArray->lastObject());
+        }
+        return nullptr;
+    }
+
+    static cocos2d::ccColor3B activeColorForIndex(GJEffectManager* self, int index) {
+        if (index == 1010) return { 0, 0, 0 };
+        else if (index == 0 || index == 1011) return { 255, 255, 255 };
+        else {
+            if (auto sprite = self->getColorSprite(index)) return sprite->m_color;
+            else return { 255, 255, 255 };
+        }
+    }
+
+    static void updateGroundWidth(GJGroundLayer* self, bool useThis) {
+        auto parent = self->getParent();
+        if (!parent) return;
+        auto winSize = cocos2d::CCDirector::sharedDirector()->getWinSize();
+        auto scale = useThis ? self->getScaleX() : parent->getScale();
+        self->m_groundWidth = winSize.width / scale + 10.f;
+        int count = ceilf(self->m_groundWidth / self->m_textureWidth) + 1.f;
+        if (self->m_cameraRotated) count++;
+        self->loadGroundSprites(count, true);
+        self->loadGroundSprites(count, false);
+        if (self->m_lineType > 1 || useThis) self->m_lineSprite->setScaleX(self->m_lineType > 1 ? (((winSize.width + 10.f) / scale) / self->m_lineSprite->getTextureRect().size.width) : (1.f / scale));
+        self->m_lineSprite->setPosition({ self->m_groundWidth * .5f - 5.f, self->m_lineSprite->getPosition().y });
+    }
+}
+
+#define LT_GET_LAST_CHECKPOINT(pl) ioscompat::getLastCheckpoint(pl)
+#define LT_ACTIVE_COLOR(em, idx) ioscompat::activeColorForIndex(em, idx)
+#define LT_UPDATE_GROUND_WIDTH(gl) ioscompat::updateGroundWidth(gl, true)
+#else
+#define LT_GET_LAST_CHECKPOINT(pl) (pl)->getLastCheckpoint()
+#define LT_ACTIVE_COLOR(em, idx) (em)->activeColorForIndex(idx)
+#define LT_UPDATE_GROUND_WIDTH(gl) (gl)->updateGroundWidth(true)
+#endif
+
 class $modify(LTPlayLayer, PlayLayer) {
     struct Fields {
         TaskHolder<web::WebResponse> isPendingCheck;
@@ -180,9 +225,6 @@ class $modify(ThumbnailPauseLayer, PauseLayer) {
         }
     #endif
 
-    // the mobile path above always returns on ios, and several game functions
-    // used below have no ios addresses in the 2.2091 bindings
-#ifndef GEODE_IS_IOS
         if (CCDirector::get()->getContentScaleFactor() < 4.f) {
             FLAlertLayer::create(
                 "Screenshot Error",
@@ -320,14 +362,14 @@ class $modify(ThumbnailPauseLayer, PauseLayer) {
         // hide practice checkpoints
         std::vector<HideGameObject> hideGameObjects;
         if (playLayer->m_isPracticeMode) {
-            if (auto current = playLayer->getLastCheckpoint()) {
+            if (auto current = LT_GET_LAST_CHECKPOINT(playLayer)) {
                 if (auto obj = current->m_physicalCheckpointObject) {
                     hideGameObjects.emplace_back(obj);
                 }
             }
 
             for (auto checkpoint : playLayer->m_checkpointArray->asExt<CheckpointObject*>()) {
-                if (checkpoint == playLayer->getLastCheckpoint()) continue;
+                if (checkpoint == LT_GET_LAST_CHECKPOINT(playLayer)) continue;
                 if (auto obj = checkpoint->m_physicalCheckpointObject) {
                     hideGameObjects.emplace_back(obj);
                 }
@@ -406,13 +448,13 @@ class $modify(ThumbnailPauseLayer, PauseLayer) {
                 // ground fixes
                 playLayer->m_calculateTargetHeightOffset = true;
                 playLayer->m_updateGroundShadows = true;
-                playLayer->m_groundLayer->updateGroundWidth(true);
-                playLayer->m_groundLayer2->updateGroundWidth(true);
-                auto g01 = playLayer->m_effectManager->activeColorForIndex(1001);
+                LT_UPDATE_GROUND_WIDTH(playLayer->m_groundLayer);
+                LT_UPDATE_GROUND_WIDTH(playLayer->m_groundLayer2);
+                auto g01 = LT_ACTIVE_COLOR(playLayer->m_effectManager, 1001);
                 playLayer->m_groundLayer->updateGround01Color(g01);
                 playLayer->m_groundLayer2->updateGround01Color(g01);
                 if (playLayer->m_groundLayer->m_ground2Sprite) {
-                    auto g02 = playLayer->m_effectManager->activeColorForIndex(1009);
+                    auto g02 = LT_ACTIVE_COLOR(playLayer->m_effectManager, 1009);
                     playLayer->m_groundLayer2->updateGround02Color(g02);
                     playLayer->m_groundLayer2->updateGround02Color(g02);
                 }
@@ -429,6 +471,9 @@ class $modify(ThumbnailPauseLayer, PauseLayer) {
                 }
             }
 
+#ifndef GEODE_IS_IOS
+            // setupShader/prePixelateShader have no ios addresses in the 2.2091
+            // bindings yet, so shader-layer levels capture without this fixup there
             if (hadShader) {
                 // fix shaderlayer
                 pixelateHardEdges = shader->m_state.m_pixelateHardEdges;
@@ -443,6 +488,7 @@ class $modify(ThumbnailPauseLayer, PauseLayer) {
                 shader->prePixelateShader();
                 playLayer->updateShaderLayer(MIN_DELTA);
             }
+#endif
 
             if (!aspectMatches) {
                 auto& areaEffects = playLayer->m_gameState.m_unsortedAreaEffects;
@@ -460,8 +506,8 @@ class $modify(ThumbnailPauseLayer, PauseLayer) {
                 // restore ground
                 playLayer->m_updateGroundShadows = true;
                 playLayer->m_calculateTargetHeightOffset = true;
-                playLayer->m_groundLayer->updateGroundWidth(true);
-                playLayer->m_groundLayer2->updateGroundWidth(true);
+                LT_UPDATE_GROUND_WIDTH(playLayer->m_groundLayer);
+                LT_UPDATE_GROUND_WIDTH(playLayer->m_groundLayer2);
 
                 playLayer->setContentSize(newWinSize);
             }
@@ -471,6 +517,7 @@ class $modify(ThumbnailPauseLayer, PauseLayer) {
         }
 
         playLayer->setScaleY(oldScale);
+#ifndef GEODE_IS_IOS
         if (hadShader) {
             shader->m_screenSize = oldScreenSize;
             shader->m_targetTextureSize = oldShaderTargetTextureSize;
@@ -481,6 +528,7 @@ class $modify(ThumbnailPauseLayer, PauseLayer) {
             }
             shader->prePixelateShader();
         }
+#endif
 
         if (!aspectMatches && oldUILayerPos) {
             playLayer->m_uiTriggerUI->setPosition(*oldUILayerPos);
@@ -509,7 +557,6 @@ class $modify(ThumbnailPauseLayer, PauseLayer) {
         }
 
         ThumbnailPopup::create(levelID, saveDir.string(), notes::buildSubmissionNote())->show();
-#endif
     }
 
     static void GLScalef(float x, float y, float z) {
