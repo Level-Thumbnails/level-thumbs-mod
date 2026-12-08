@@ -20,7 +20,7 @@
 
 11. Avoid submitting the first couple percentages of the level if possible, please use an actually good part in the level, show the best/most fun looking part.
 
-12. Use high graphics settings (Main Menu > Settings > Graphics > Texture Quality: High). If you're on mobile, use the High Graphics on Mobile mod (note that using high graphics on mobile may have visual bugs, if these are present in your thumbnail then it will be rejected).
+12. Use high graphics settings (Main Menu > Settings > Graphics > Texture Quality: High). If you're on mobile, use the High Graphics on Mobile mod.
 
 13. Avoid submitting thumbnails for random recent tab levels, there are a LOT of thumbnails for the mods to go through and little Timmy levels do not need thumbnails.
 
